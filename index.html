@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TVUMS YouTube Sentiment Dashboard | Microsoft Azure</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+  <!-- Header -->
+  <header class="bg-blue-900 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="bg-amber-400 text-blue-950 text-xs font-bold px-2.5 py-0.5 rounded uppercase tracking-wider">Azure Cloud Pipeline</span>
+          <span class="text-blue-200 text-xs">Resource Group: rg-tvums-pipeline</span>
+        </div>
+        <h1 class="text-xl md:text-2xl font-bold mt-1">Dashboard Analisis Sentimen Komentar YouTube TVUMS</h1>
+        <p class="text-blue-200 text-sm">Universitas Muhammadiyah Surakarta &bull; Sumber Data: Azure SQL Database (<code class="text-amber-300">dbo.v_sentiment_daily</code>)</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <select id="dateFilter" class="bg-blue-800 border border-blue-600 text-white text-sm rounded-lg px-3 py-2 focus:outline-none">
+          <option value="ALL">Semua Tanggal (Agregat)</option>
+          <option value="2026-12-08">2026-12-08</option>
+          <option value="2026-12-09">2026-12-09</option>
+        </select>
+        <span class="inline-flex items-center gap-1.5 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-medium px-3 py-2 rounded-lg">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Pipeline Active (08:00 WIB)
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-6 py-6 space-y-6">
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-slate-500 uppercase">Total Komentar</p>
+        <p id="kpiTotal" class="text-3xl font-bold text-slate-900 mt-1">8</p>
+        <p class="text-xs text-slate-400 mt-1">Terkurasi di Gold &amp; SQL</p>
+      </div>
+      <div class="bg-white rounded-xl border-l-4 border-l-emerald-500 border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-emerald-600 uppercase">Sentimen Positif</p>
+        <p id="kpiPos" class="text-3xl font-bold text-emerald-700 mt-1">4 <span id="kpiPosPct" class="text-sm font-medium text-emerald-600">(50.00%)</span></p>
+        <p class="text-xs text-slate-400 mt-1">Apresiasi &amp; dukungan</p>
+      </div>
+      <div class="bg-white rounded-xl border-l-4 border-l-sky-500 border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-sky-600 uppercase">Sentimen Netral</p>
+        <p id="kpiNeu" class="text-3xl font-bold text-sky-700 mt-1">2 <span id="kpiNeuPct" class="text-sm font-medium text-sky-600">(25.00%)</span></p>
+        <p class="text-xs text-slate-400 mt-1">Pertanyaan &amp; informasi</p>
+      </div>
+      <div class="bg-white rounded-xl border-l-4 border-l-rose-500 border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-rose-600 uppercase">Sentimen Negatif</p>
+        <p id="kpiNeg" class="text-3xl font-bold text-rose-700 mt-1">2 <span id="kpiNegPct" class="text-sm font-medium text-rose-600">(25.00%)</span></p>
+        <p class="text-xs text-slate-400 mt-1">Masukan teknis &amp; kritik</p>
+      </div>
+      <div class="bg-white rounded-xl border-l-4 border-l-amber-500 border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-semibold text-amber-600 uppercase">Rata-rata Polaritas</p>
+        <p id="kpiPolarity" class="text-3xl font-bold text-amber-600 mt-1">0.660</p>
+        <p class="text-xs text-slate-400 mt-1">Skala Confidence (0.0 - 1.0)</p>
+      </div>
+    </section>
+
+    <!-- Charts Section -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-2">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Tren Distribusi Sentimen Harian</h2>
+            <p class="text-xs text-slate-500">Agregasi harian dari view <code>dbo.v_sentiment_daily</code> pada <code>sqldb-tvums-2026</code></p>
+          </div>
+        </div>
+        <div class="h-64">
+          <canvas id="dailyBarChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+        <div class="mb-3">
+          <h2 class="text-base font-bold text-slate-800">Proporsi Sentimen Keseluruhan</h2>
+          <p class="text-xs text-slate-500">Persentase kategori sentimen komentar TVUMS</p>
+        </div>
+        <div class="h-64 flex items-center justify-center">
+          <canvas id="sentimentDoughnutChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary View Table & Recent Comments -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- SQL View Summary -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-5">
+        <h2 class="text-base font-bold text-slate-800">Ringkasan View <code>dbo.v_sentiment_daily</code></h2>
+        <p class="text-xs text-slate-500 mb-3">Data aktual hasil kueri agregasi Azure SQL Database</p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                <th class="py-2.5 px-3 font-semibold">Tanggal</th>
+                <th class="py-2.5 px-2 font-semibold text-center">Total</th>
+                <th class="py-2.5 px-2 font-semibold text-center text-emerald-700">Positif</th>
+                <th class="py-2.5 px-2 font-semibold text-center text-sky-700">Netral</th>
+                <th class="py-2.5 px-2 font-semibold text-center text-rose-700">Negatif</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Avg Polarity</th>
+              </tr>
+            </thead>
+            <tbody id="dailyTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-4 p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-600 space-y-1">
+          <p class="font-semibold text-slate-700">Status Infrastruktur Terhubung:</p>
+          <p>&bull; Data Lake: <code>sttvumslake2026</code> (bronze, gold, runs)</p>
+          <p>&bull; Service Bus: <code>sb-tvums-2026</code> (<code>youtube-comments-queue</code>)</p>
+          <p>&bull; Compute &amp; Scheduler: <code>ca-tvums-pipeline</code> &amp; <code>la-tvums-scheduler</code></p>
+        </div>
+      </div>
+
+      <!-- Detailed Comments Table -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm lg:col-span-7">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Hasil Klasifikasi Komentar (<code>dbo.SentimentResults</code>)</h2>
+            <p class="text-xs text-slate-500">Sampel rekaman komentar YouTube TVUMS yang telah diproses</p>
+          </div>
+          <select id="sentimentFilter" class="border border-slate-300 rounded-lg text-xs px-2.5 py-1.5 bg-white">
+            <option value="ALL">Semua Sentimen</option>
+            <option value="Positif">Positif</option>
+            <option value="Netral">Netral</option>
+            <option value="Negatif">Negatif</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                <th class="py-2.5 px-3 font-semibold">Tanggal</th>
+                <th class="py-2.5 px-3 font-semibold">Penulis &amp; Video</th>
+                <th class="py-2.5 px-3 font-semibold">Komentar Terkurasi</th>
+                <th class="py-2.5 px-3 font-semibold text-center">Sentimen</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Skor</th>
+              </tr>
+            </thead>
+            <tbody id="commentsTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-6 py-4 text-center text-xs text-slate-400">
+    Galeh Akbar Amando (L200240267) &bull; Teknik Informatika &bull; Universitas Muhammadiyah Surakarta &bull; 2025/2026
+  </footer>
+
+  <script>
+    // Data sesuai hasil aktual dbo.v_sentiment_daily & dbo.SentimentResults di sqldb-tvums-2026
+    const dailySummary = [
+      { comment_date: "2026-12-08", total_comments: 4, positive_count: 2, positive_pct: 50.00, neutral_count: 1, neutral_pct: 25.00, negative_count: 1, negative_pct: 25.00, avg_polarity: 0.657 },
+      { comment_date: "2026-12-09", total_comments: 4, positive_count: 2, positive_pct: 50.00, neutral_count: 1, neutral_pct: 25.00, negative_count: 1, negative_pct: 25.00, avg_polarity: 0.663 }
+    ];
+
+    const sentimentResults = [
+      { comment_id: "CMT-TVUMS-001", date: "2026-12-08", video: "Profil Universitas Muhammadiyah Surakarta 2026", author: "Ahmad Fauzi", text: "Kampus UMS semakin maju fasilitas perkuliahan sangat lengkap dan modern", label: "Positif", score: 0.94 },
+      { comment_id: "CMT-TVUMS-002", date: "2026-12-08", video: "Profil Universitas Muhammadiyah Surakarta 2026", author: "Siti Rahmawati", text: "Bangga menjadi bagian dari sivitas akademika UMS", label: "Positif", score: 0.91 },
+      { comment_id: "CMT-TVUMS-003", date: "2026-12-08", video: "Profil Universitas Muhammadiyah Surakarta 2026", author: "Budi Santoso", text: "Kapan jadwal pendaftaran mahasiswa baru gelombang kedua dibuka", label: "Netral", score: 0.54 },
+      { comment_id: "CMT-TVUMS-004", date: "2026-12-08", video: "Profil Universitas Muhammadiyah Surakarta 2026", author: "Rizky Pratama", text: "Audio pada bagian awal video terdengar kurang jelas", label: "Negatif", score: 0.24 },
+      { comment_id: "CMT-TVUMS-005", date: "2026-12-09", video: "Wisuda Sarjana dan Pascasarjana UMS 2026", author: "Nadia Putri", text: "Selamat kepada seluruh wisudawan UMS tayangan live streaming sangat lancar", label: "Positif", score: 0.96 },
+      { comment_id: "CMT-TVUMS-006", date: "2026-12-09", video: "Wisuda Sarjana dan Pascasarjana UMS 2026", author: "Dewi Lestari", text: "Dokumentasi acara wisuda sangat rapi dan informatif", label: "Positif", score: 0.89 },
+      { comment_id: "CMT-TVUMS-007", date: "2026-12-09", video: "Wisuda Sarjana dan Pascasarjana UMS 2026", author: "Hendra Wijaya", text: "Mohon informasi tautan unduhan foto dokumentasi wisuda sesi pagi", label: "Netral", score: 0.52 },
+      { comment_id: "CMT-TVUMS-008", date: "2026-12-09", video: "Wisuda Sarjana dan Pascasarjana UMS 2026", author: "Annisa Nur", text: "Resolusi siaran sempat menurun saat sesi sambutan", label: "Negatif", score: 0.28 }
+    ];
+
+    let barChart, doughnutChart;
+
+    function badgeClass(label) {
+      if (label === "Positif") return "bg-emerald-100 text-emerald-800 border border-emerald-200";
+      if (label === "Netral") return "bg-sky-100 text-sky-800 border border-sky-200";
+      return "bg-rose-100 text-rose-800 border border-rose-200";
+    }
+
+    function renderDashboard() {
+      const selectedDate = document.getElementById("dateFilter").value;
+      const selectedSentiment = document.getElementById("sentimentFilter").value;
+
+      const filteredDaily = selectedDate === "ALL"
+        ? dailySummary
+        : dailySummary.filter(d => d.comment_date === selectedDate);
+
+      const total = filteredDaily.reduce((acc, r) => acc + r.total_comments, 0);
+      const pos = filteredDaily.reduce((acc, r) => acc + r.positive_count, 0);
+      const neu = filteredDaily.reduce((acc, r) => acc + r.neutral_count, 0);
+      const neg = filteredDaily.reduce((acc, r) => acc + r.negative_count, 0);
+      const avgPol = filteredDaily.length
+        ? (filteredDaily.reduce((acc, r) => acc + r.avg_polarity, 0) / filteredDaily.length).toFixed(3)
+        : "0.000";
+
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiPos").innerHTML = `${pos} <span class="text-sm font-medium text-emerald-600">(${((pos/total)*100).toFixed(2)}%)</span>`;
+      document.getElementById("kpiNeu").innerHTML = `${neu} <span class="text-sm font-medium text-sky-600">(${((neu/total)*100).toFixed(2)}%)</span>`;
+      document.getElementById("kpiNeg").innerHTML = `${neg} <span class="text-sm font-medium text-rose-600">(${((neg/total)*100).toFixed(2)}%)</span>`;
+      document.getElementById("kpiPolarity").textContent = avgPol;
+
+      // Render Daily View Table
+      const dailyTbody = document.getElementById("dailyTableBody");
+      dailyTbody.innerHTML = filteredDaily.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-medium text-slate-800">${r.comment_date}</td>
+          <td class="py-2.5 px-2 text-center font-semibold">${r.total_comments}</td>
+          <td class="py-2.5 px-2 text-center text-emerald-700">${r.positive_count} (${r.positive_pct.toFixed(0)}%)</td>
+          <td class="py-2.5 px-2 text-center text-sky-700">${r.neutral_count} (${r.neutral_pct.toFixed(0)}%)</td>
+          <td class="py-2.5 px-2 text-center text-rose-700">${r.negative_count} (${r.negative_pct.toFixed(0)}%)</td>
+          <td class="py-2.5 px-3 text-right font-mono font-semibold">${r.avg_polarity.toFixed(3)}</td>
+        </tr>
+      `).join("");
+
+      // Render Comments Table
+      const filteredComments = sentimentResults.filter(c => {
+        const matchDate = selectedDate === "ALL" || c.date === selectedDate;
+        const matchSent = selectedSentiment === "ALL" || c.label === selectedSentiment;
+        return matchDate && matchSent;
+      });
+
+      const commentsTbody = document.getElementById("commentsTableBody");
+      commentsTbody.innerHTML = filteredComments.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 whitespace-nowrap text-slate-500">${c.date}</td>
+          <td class="py-2.5 px-3">
+            <div class="font-semibold text-slate-800">${c.author}</div>
+            <div class="text-[11px] text-slate-400 truncate max-w-[160px]" title="${c.video}">${c.video}</div>
+          </td>
+          <td class="py-2.5 px-3 text-slate-700">${c.text}</td>
+          <td class="py-2.5 px-3 text-center">
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${badgeClass(c.label)}">${c.label}</span>
+          </td>
+          <td class="py-2.5 px-3 text-right font-mono font-semibold text-slate-700">${c.score.toFixed(2)}</td>
+        </tr>
+      `).join("");
+
+      updateCharts(filteredDaily, pos, neu, neg);
+    }
+
+    function updateCharts(dailyData, pos, neu, neg) {
+      if (barChart) barChart.destroy();
+      if (doughnutChart) doughnutChart.destroy();
+
+      const ctxBar = document.getElementById("dailyBarChart").getContext("2d");
+      barChart = new Chart(ctxBar, {
+        type: "bar",
+        data: {
+          labels: dailyData.map(d => d.comment_date),
+          datasets: [
+            { label: "Positif", data: dailyData.map(d => d.positive_count), backgroundColor: "#10b981", borderRadius: 4 },
+            { label: "Netral", data: dailyData.map(d => d.neutral_count), backgroundColor: "#0ea5e9", borderRadius: 4 },
+            { label: "Negatif", data: dailyData.map(d => d.negative_count), backgroundColor: "#f43f5e", borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+      });
+
+      const ctxDoughnut = document.getElementById("sentimentDoughnutChart").getContext("2d");
+      doughnutChart = new Chart(ctxDoughnut, {
+        type: "doughnut",
+        data: {
+          labels: ["Positif", "Netral", "Negatif"],
+          datasets: [{
+            data: [pos, neu, neg],
+            backgroundColor: ["#10b981", "#0ea5e9", "#f43f5e"],
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+    }
+
+    document.getElementById("dateFilter").addEventListener("change", renderDashboard);
+    document.getElementById("sentimentFilter").addEventListener("change", renderDashboard);
+    renderDashboard();
+  </script>
+</body>
+</html>
